@@ -56,8 +56,13 @@ Keep personal credentials on your workstation and leave the shared publisher and
 
 ## Publishing
 
-Use a public registry approved by the project.
-Set the repository variable `BUILD_IMAGE` to the fully qualified repository without a tag, for example `docker.io/apache/causeway-build-image`.
+Keep the GitHub Actions variable `BUILD_IMAGE` set to `docker.io/apache/causeway-build-image`.
+For temporary publishing, set the optional Actions secret `BUILD_IMAGE_OVERRIDE` to `docker.io/ACCOUNT/REPOSITORY` without a tag or digest.
+Both platform jobs and the combined image use the override when it is nonempty.
+Use credentials with push access to the selected Docker Hub repository.
+To resume official publishing, remove the override and switch the credentials back to the Apache account before the next dispatch.
+The image repository must allow anonymous pulls even when its name is stored as a secret.
+
 Configure the `build-image-publication` environment with required reviewers, a main-only branch rule and scoped `REGISTRY_USERNAME` and `REGISTRY_TOKEN` secrets.
 Enable immutable version tags at the registry before the first publication.
 PR checks need only read access to sources.

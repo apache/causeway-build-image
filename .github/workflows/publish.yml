@@ -29,7 +29,7 @@ permissions:
 concurrency: build-image-publication
 env:
   VERSION: ${{ inputs.version }}
-  IMAGE: ${{ vars.BUILD_IMAGE }}
+  IMAGE: ${{ secrets.BUILD_IMAGE_OVERRIDE || vars.BUILD_IMAGE }}
 jobs:
   publish:
     if: github.ref == 'refs/heads/main' && github.repository == 'apache/causeway-build-image'
@@ -49,7 +49,7 @@ jobs:
       - name: Build and test the reviewed commit
         run: |
           [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
-          [[ "$IMAGE" =~ ^[a-z0-9.-]+/[a-z0-9._/-]+$ ]]
+          [[ "$IMAGE" =~ ^docker[.]io/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9._-]*$ ]]
           docker build -t "$IMAGE:$GITHUB_SHA-$ARCH" src/main/docker
           docker run --rm --network none -i "$IMAGE:$GITHUB_SHA-$ARCH" bash < src/main/scripts/smoke.sh
       - name: Upload tested platform
@@ -57,7 +57,7 @@ jobs:
           USERNAME: ${{ secrets.REGISTRY_USERNAME }}
           TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: |
-          echo "$TOKEN" | docker login "${IMAGE%%/*}" -u "$USERNAME" --password-stdin
+          echo "$TOKEN" | docker login docker.io -u "$USERNAME" --password-stdin
           docker push "$IMAGE:$GITHUB_SHA-$ARCH"
   index:
     needs: publish
@@ -69,7 +69,7 @@ jobs:
           USERNAME: ${{ secrets.REGISTRY_USERNAME }}
           TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: |
-          echo "$TOKEN" | docker login "${IMAGE%%/*}" -u "$USERNAME" --password-stdin
+          echo "$TOKEN" | docker login docker.io -u "$USERNAME" --password-stdin
           if docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then
             echo "Version already published"
             exit 1
