@@ -20,6 +20,13 @@ version: 2
 updates:
   - package-ecosystem: docker
     directory: /src/main/docker
+    ignore:
+      - dependency-name: eclipse-temurin
+        versions: [">= 22"]
+      - dependency-name: maven
+        versions: [">= 4"]
+      - dependency-name: node
+        versions: [">= 27"]
     schedule:
       interval: weekly
   - package-ecosystem: github-actions

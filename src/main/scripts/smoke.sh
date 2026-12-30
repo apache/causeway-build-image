@@ -23,13 +23,24 @@ test "$(id -u)" -ne 0
 test -w "$HOME"
 test ! -e "$HOME/.m2/repository/org/apache/causeway"
 mvn --version | tee /tmp/maven-version
-grep -F 'Apache Maven 3.9.13 ' /tmp/maven-version
-grep -F 'Java version: 21.' /tmp/maven-version
-test "$(node -v)" = v26.15.1
-test "$(npm -v)" = 11.21.3
+maven=$(awk '/^Apache Maven / {print $3}' /tmp/maven-version)
+if ! [[ $maven =~ ^3[.][0-9]+[.][0-9]+$ ]] || ! dpkg --compare-versions "$maven" ge 3.9.12; then
+    echo "Expected Maven 3.9.12 or later in the 3.x line, found $maven" >&2
+    exit 1
+fi
+grep -E '^Java version: 21[.]' /tmp/maven-version
+javac -version | grep -E '^javac 21[.]'
+node -v | grep -E '^v26[.]'
+npm -v | grep -E '^11[.]'
 git --version
-python3 --version
-browser=(/ms-playwright/chromium_headless_shell-1243/*/chrome-headless-shell)
+python3 --version | grep -E '^Python 3[.]'
+
+shopt -s nullglob
+browser=("${PLAYWRIGHT_BROWSERS_PATH:?}"/chromium_headless_shell-*/*/chrome-headless-shell)
+if [[ ${#browser[@]} != 1 ]]; then
+    echo "Expected exactly one Chromium headless shell, found ${#browser[@]}" >&2
+    exit 1
+fi
 "${browser[0]}" --version
 # Only a static data URI is opened in this disposable, offline smoke test.
 timeout 30 "${browser[0]}" --no-sandbox --disable-gpu --dump-dom 'data:text/html,<p>causeway</p>' | grep -F '<p>causeway</p>'

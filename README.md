@@ -22,9 +22,19 @@ docker run --rm --network none --user root causeway-build-image:local test ! -e 
 
 The target platforms are Linux arm64 and amd64.
 Require both native CI smoke tests before publication.
-The initial arm64 build uses Temurin 21.0.10, Maven 3.9.13, Node 26.15.1, npm 11.21.3, Python 3.12.3, Git 2.43.0 and Chromium 153.0.8010.12 from Playwright 1.63.0.
+The image runs Maven 3.9.12 or newer in the 3.x series on Temurin 21, with Node 26, npm 11 and Python 3.
+Only the Maven distribution comes from the Maven image, so a different JDK in its tag cannot change the runtime JDK.
+The separate Temurin stage supplies both Java and javac.
+The final stage installs Bash, CA certificates, Git and Python explicitly.
 The Dockerfile selects multi-platform manifests by digest.
+Dependabot checks the Dockerfile and Actions weekly.
+Dependabot branches run verification on pull requests only, while other branches and tags retain push verification.
 Review tool versions and the browser revision together with changes to those digests.
+The smoke test locates the bundled headless Chromium and renders a static page offline.
+Before adopting a new Playwright image in core, check the viewer’s Playwright client version and run its browser acceptance tests.
+The Java client expects the browser revision associated with its own release.
+For example, client 1.63.0 looks for revision 1243, which is absent from the 1.66.1 image.
+A successful standalone browser launch does not establish client compatibility.
 
 For a local integration trial in the core checkout, use the immutable local image ID.
 
