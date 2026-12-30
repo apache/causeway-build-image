@@ -95,14 +95,19 @@ Configure the `build-image-publication` environment with required reviewers, dep
 Enable immutable version tags at the registry before the first publication.
 PR checks need only read access to sources.
 
-After review and successful verification, push a new `vX.Y.Z` tag on a commit from `main`.
-For example, the following commands publish Docker version `1.0.0` from the fetched main revision.
+After review, run the release helper on a clean `main` checkout with Git and an authenticated GitHub CLI.
+Use a fresh numeric version without the `v` prefix.
+The first command previews the tag and the second creates and pushes it, triggering publication.
 
 ```bash
-git fetch origin main
-git tag -a v1.0.0 origin/main -m "Build image 1.0.0"
-git push origin refs/tags/v1.0.0
+./src/main/scripts/tag-release.sh -v 1.2.0
+./src/main/scripts/tag-release.sh -v 1.2.0 -p
 ```
+
+The helper checks that local `main` matches the live `origin/main` and that **Verify build image** passed for that commit.
+It refuses existing local or remote tags and pushes only the new annotated tag.
+If a push fails, check `git ls-remote --tags origin refs/tags/v1.2.0` before retrying the push with `git push --no-follow-tags origin refs/tags/v1.2.0`.
+If the tag is already on GitHub, inspect the publication workflow before taking further action.
 
 The workflow strips the leading `v` and checks that the commit belongs to `main` before uploading either platform.
 Ordinary branch pushes, tag updates and deletions do not publish images.
