@@ -1,0 +1,81 @@
+#
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#       https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+name: Publish reviewed build image
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: New image version (for example 1.0.0)
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency: build-image-publication
+env:
+  VERSION: ${{ inputs.version }}
+  IMAGE: ${{ vars.BUILD_IMAGE }}
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'apache/causeway-build-image'
+    environment: build-image-publication
+    strategy:
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and test the reviewed commit
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          [[ "$IMAGE" =~ ^[a-z0-9.-]+/[a-z0-9._/-]+$ ]]
+          docker build -t "$IMAGE:$GITHUB_SHA-$ARCH" .
+          docker run --rm --network none -i "$IMAGE:$GITHUB_SHA-$ARCH" bash < smoke.sh
+      - name: Upload tested platform
+        env:
+          USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login "${IMAGE%%/*}" -u "$USERNAME" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA-$ARCH"
+  index:
+    needs: publish
+    environment: build-image-publication
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish version and record pin
+        env:
+          USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login "${IMAGE%%/*}" -u "$USERNAME" --password-stdin
+          if docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then
+            echo "Version already published"
+            exit 1
+          fi
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$GITHUB_SHA-amd64" "$IMAGE:$GITHUB_SHA-arm64"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          DOCKER_CONFIG=$(mktemp -d) docker pull "$IMAGE@$digest"
+          echo "Verified anonymous pull of $IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"

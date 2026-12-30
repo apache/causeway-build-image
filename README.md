@@ -1,0 +1,53 @@
+# Apache Causeway build image
+
+Causeway maintainers own this Linux toolchain independently of the framework release.
+The framework repository owns the build commands and chooses when to update its digest.
+The image contains no Causeway sources, repository cache or release credentials.
+
+## Local checks
+
+Run from the image checkout with Docker and network access for the base pulls.
+
+```bash
+docker build -t causeway-build-image:local .
+docker run --rm --network none -i causeway-build-image:local bash < smoke.sh
+docker run --rm --network none --user root causeway-build-image:local test ! -e /root/.m2/repository/org/apache/causeway
+```
+
+The target platforms are Linux arm64 and amd64.
+Require both native CI smoke tests before publication.
+The initial arm64 build uses Temurin 21.0.10, Maven 3.9.13, Node 26.15.1, npm 11.21.3, Python 3.12.3, Git 2.43.0 and Chromium 153.0.8010.12 from Playwright 1.63.0.
+The Dockerfile selects multi-platform manifests by digest.
+Review tool versions and the browser revision together with changes to those digests.
+
+For a local integration trial in the core checkout, use the immutable local image ID.
+
+```bash
+export CAUSEWAY_LOCAL_IMAGE=$(docker image inspect causeway-build-image:local --format '{{.Id}}')
+./build.sh verify
+git submodule update --init -- viewers/webcomponents
+./build.sh verify --viewer
+unset CAUSEWAY_LOCAL_IMAGE
+```
+
+## Publishing
+
+Use a public registry approved by the project.
+Set the repository variable `BUILD_IMAGE` to the fully qualified repository without a tag, for example `docker.io/apache/causeway-build-image`.
+Configure the `build-image-publication` environment with required reviewers, a main-only branch rule and scoped `REGISTRY_USERNAME` and `REGISTRY_TOKEN` secrets.
+Enable immutable version tags at the registry before the first publication.
+PR checks need only read access to sources.
+
+After review, dispatch **Publish reviewed build image** on main with a new numeric `major.minor.patch` version.
+Increment the major version for incompatible runtime changes, minor for additional capabilities and patch for compatible updates.
+The workflow smoke-tests native images before pushing revision-specific tags, creates the combined version and checks anonymous access.
+Record the source SHA, version, platform tool versions and index digest from the run.
+Use the full repository plus `@sha256:…` in a separate core pin change and repeat both clean builds.
+Keep older digests available for rollback.
+
+## Licensing
+
+The Dockerfile, scripts and workflows are provided under the [Apache License 2.0](LICENSE).
+See [NOTICE](NOTICE) for attribution.
+The Maven, Eclipse Temurin, Node.js and Microsoft Playwright images and their bundled tools retain their respective licences.
+Inspect the pinned distributions and preserve required notices before publishing an image.
