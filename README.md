@@ -24,17 +24,35 @@ The target platforms are Linux arm64 and amd64.
 Require both native CI smoke tests before publication.
 The image runs Maven 3.9.12 or newer in the 3.x series on Temurin 21, with Node 26, npm 11 and Python 3.
 Only the Maven distribution comes from the Maven image, so a different JDK in its tag cannot change the runtime JDK.
-The separate Temurin stage supplies both Java and javac.
-The final stage installs Bash, CA certificates, Git and Python explicitly.
+The Temurin base supplies Java and javac.
+The image installs Bash, CA certificates, Git, Python, Node's runtime libraries and the system libraries and fonts needed by headless Chromium.
 The Dockerfile selects multi-platform manifests by digest.
 Dependabot checks the Dockerfile and Actions weekly.
 Dependabot branches run verification on pull requests only, while other branches and tags retain push verification.
-Review tool versions and the browser revision together with changes to those digests.
-The smoke test locates the bundled headless Chromium and renders a static page offline.
-Before adopting a new Playwright image in core, check the viewer’s Playwright client version and run its browser acceptance tests.
-The Java client expects the browser revision associated with its own release.
-For example, client 1.63.0 looks for revision 1243, which is absent from the 1.66.1 image.
-A successful standalone browser launch does not establish client compatibility.
+The offline smoke test checks the toolchain and loads Chromium's shared libraries as a non-root user.
+
+## Browser acceptance tests
+
+The image contains no Playwright distribution or browser binaries.
+The viewer's Maven profiles select the Playwright Java client and its driver.
+The sample scripts use that same dependency to download matching Chromium into the test user's cache.
+Allow network access for the browser download and reuse the same container for both suites.
+The variable below suppresses automatic downloads of other browsers when the Java client starts.
+The explicit Chromium installation still runs.
+Ordinary verification requires no browser download.
+
+After installing the framework into the container's Maven repository, run these commands from the pinned viewer root.
+
+```bash
+export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+./sample-htmx-petclinic/test.sh --install-browser -B -ntp
+./sample-vue-petclinic/test.sh --install-browser -B -ntp
+```
+
+Run these acceptance tests when changing the base distribution or browser libraries.
+The scripts exercise the installed browser without a separate Playwright CLI on the host.
+
+## Local integration
 
 For a local integration trial in the core checkout, use the immutable local image ID.
 
@@ -100,5 +118,5 @@ Keep older digests available for rollback.
 
 The Dockerfile, scripts and workflows are provided under the [Apache License 2.0](LICENSE).
 See [NOTICE](NOTICE) for attribution.
-The Maven, Eclipse Temurin, Node.js and Microsoft Playwright images and their bundled tools retain their respective licences.
+The Maven, Eclipse Temurin and Node.js images and their bundled tools retain their respective licences.
 Inspect the pinned distributions and preserve required notices before publishing an image.

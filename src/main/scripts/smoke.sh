@@ -35,12 +35,17 @@ npm -v | grep -E '^11[.]'
 git --version
 python3 --version | grep -E '^Python 3[.]'
 
-shopt -s nullglob
-browser=("${PLAYWRIGHT_BROWSERS_PATH:?}"/chromium_headless_shell-*/*/chrome-headless-shell)
-if [[ ${#browser[@]} != 1 ]]; then
-    echo "Expected exactly one Chromium headless shell, found ${#browser[@]}" >&2
-    exit 1
-fi
-"${browser[0]}" --version
-# Only a static data URI is opened in this disposable, offline smoke test.
-timeout 30 "${browser[0]}" --no-sandbox --disable-gpu --dump-dom 'data:text/html,<p>causeway</p>' | grep -F '<p>causeway</p>'
+# Check the runtime libraries offline without installing a browser or driver.
+test -w "$HOME/.cache"
+test ! -e "$HOME/.cache/ms-playwright"
+test ! -e /ms-playwright
+python3 - <<'PYTHON'
+from ctypes import CDLL
+
+for library in (
+    "libasound.so.2", "libatk-bridge-2.0.so.0", "libcups.so.2", "libgbm.so.1",
+    "libnss3.so", "libpango-1.0.so.0", "libXcomposite.so.1", "libXdamage.so.1",
+    "libXfixes.so.3", "libxkbcommon.so.0", "libXrandr.so.2",
+):
+    CDLL(library)
+PYTHON
