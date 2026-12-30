@@ -50,8 +50,8 @@ jobs:
         run: |
           [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
           [[ "$IMAGE" =~ ^[a-z0-9.-]+/[a-z0-9._/-]+$ ]]
-          docker build -t "$IMAGE:$GITHUB_SHA-$ARCH" .
-          docker run --rm --network none -i "$IMAGE:$GITHUB_SHA-$ARCH" bash < smoke.sh
+          docker build -t "$IMAGE:$GITHUB_SHA-$ARCH" src/main/docker
+          docker run --rm --network none -i "$IMAGE:$GITHUB_SHA-$ARCH" bash < src/main/scripts/smoke.sh
       - name: Upload tested platform
         env:
           USERNAME: ${{ secrets.REGISTRY_USERNAME }}

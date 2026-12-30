@@ -4,13 +4,19 @@ Causeway maintainers own this Linux toolchain independently of the framework rel
 The framework repository owns the build commands and chooses when to update its digest.
 The image contains no Causeway sources, repository cache or release credentials.
 
+## IntelliJ IDEA
+
+Open the root [pom.xml](pom.xml) as a Maven project.
+The POM registers the Docker context and shell scripts as resources.
+Maven import requires no framework checkout and does not run Docker.
+
 ## Local checks
 
 Run from the image checkout with Docker and network access for the base pulls.
 
 ```bash
-docker build -t causeway-build-image:local .
-docker run --rm --network none -i causeway-build-image:local bash < smoke.sh
+docker build -t causeway-build-image:local src/main/docker
+docker run --rm --network none -i causeway-build-image:local bash < src/main/scripts/smoke.sh
 docker run --rm --network none --user root causeway-build-image:local test ! -e /root/.m2/repository/org/apache/causeway
 ```
 
@@ -37,8 +43,8 @@ Use a Docker builder that supports both Linux amd64 and arm64, with emulation fo
 Replace `myaccount` below with your Docker Hub username.
 
 ```bash
-./publish-local.sh myaccount/apache-causeway-build-image 1.0.0-trial.1
-./publish-local.sh --push myaccount/apache-causeway-build-image 1.0.0-trial.1
+./src/main/scripts/publish-local.sh myaccount/apache-causeway-build-image 1.0.0-trial.1
+./src/main/scripts/publish-local.sh --push myaccount/apache-causeway-build-image 1.0.0-trial.1
 ```
 
 The first command builds and smoke-tests both images locally.

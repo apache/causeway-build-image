@@ -30,6 +30,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: docker build -t causeway-build-image:check .
-      - run: docker run --rm --network none -i causeway-build-image:check bash < smoke.sh
+      - run: docker build -t causeway-build-image:check src/main/docker
+      - run: docker run --rm --network none -i causeway-build-image:check bash < src/main/scripts/smoke.sh
       - run: docker run --rm --network none --user root causeway-build-image:check test ! -e /root/.m2/repository/org/apache/causeway

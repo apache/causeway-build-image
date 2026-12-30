@@ -19,7 +19,7 @@
 version: 2
 updates:
   - package-ecosystem: docker
-    directory: /
+    directory: /src/main/docker
     schedule:
       interval: weekly
   - package-ecosystem: github-actions

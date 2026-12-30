@@ -28,7 +28,7 @@ if [[ ${1:-} == --push ]]; then
 fi
 if [[ $# != 2 || ! $1 =~ ^[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9._-]*$ ||
       $1 == apache/* || ! $2 =~ ^[0-9]+\.[0-9]+\.[0-9]+-trial\.[0-9]+$ ]]; then
-    echo 'Usage: ./publish-local.sh [--push] ACCOUNT/REPOSITORY X.Y.Z-trial.N' >&2
+    echo 'Usage: ./src/main/scripts/publish-local.sh [--push] ACCOUNT/REPOSITORY X.Y.Z-trial.N' >&2
     exit 2
 fi
 
@@ -47,7 +47,7 @@ fi
 
 # Complete both checks before writing anything to Docker Hub.
 for arch in amd64 arm64; do
-    docker buildx build --platform "linux/$arch" --load -t "$target-$arch" .
+    docker buildx build --platform "linux/$arch" --load -t "$target-$arch" ../docker
     docker run --platform "linux/$arch" --rm --network none -i "$target-$arch" bash < smoke.sh
     docker run --platform "linux/$arch" --rm --network none --user root "$target-$arch" \
         test ! -e /root/.m2/repository/org/apache/causeway
