@@ -40,7 +40,7 @@ if [[ $# != 0 || ! $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*
     exit 2
 fi
 
-cd "$(dirname "$0")/../../.."
+cd "$(dirname "$0")"
 tag="v$version"
 ref="refs/tags/$tag"
 repo=apache/causeway-build-image

@@ -95,13 +95,16 @@ Configure the `build-image-publication` environment with required reviewers, dep
 Enable immutable version tags at the registry before the first publication.
 PR checks need only read access to sources.
 
-After review, run the release helper on a clean `main` checkout with Git and an authenticated GitHub CLI.
+### Tag a release
+
+After review, run [tag-release.sh](tag-release.sh) from the repository root on a clean `main` checkout with Git and an authenticated GitHub CLI.
+Run `./tag-release.sh -h` for help.
 Use a fresh numeric version without the `v` prefix.
 The first command previews the tag and the second creates and pushes it, triggering publication.
 
 ```bash
-./src/main/scripts/tag-release.sh -v 1.2.0
-./src/main/scripts/tag-release.sh -v 1.2.0 -p
+./tag-release.sh -v 1.2.0
+./tag-release.sh -v 1.2.0 -p
 ```
 
 The helper checks that local `main` matches the live `origin/main` and that **Verify build image** passed for that commit.
