@@ -30,6 +30,24 @@ git submodule update --init -- viewers/webcomponents
 unset CAUSEWAY_LOCAL_IMAGE
 ```
 
+## Personal Docker Hub trials
+
+Create a public repository in your Docker Hub account and log in locally with `docker login`.
+Use a Docker builder that supports both Linux amd64 and arm64, with emulation for the other architecture if necessary.
+Replace `myaccount` below with your Docker Hub username.
+
+```bash
+./publish-local.sh myaccount/apache-causeway-build-image 1.0.0-trial.1
+./publish-local.sh --push myaccount/apache-causeway-build-image 1.0.0-trial.1
+```
+
+The first command builds and smoke-tests both images locally.
+The second repeats the checks, pushes platform tags and creates the combined trial tag.
+It checks anonymous access to the resulting manifest and prints its immutable reference.
+Choose a new trial number for each publication.
+The script rejects the Apache namespace and accepts only trial versions.
+Keep personal credentials on your workstation and leave the shared publisher and framework pin unchanged.
+
 ## Publishing
 
 Use a public registry approved by the project.
