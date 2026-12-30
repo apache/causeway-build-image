@@ -60,14 +60,26 @@ Keep the GitHub Actions variable `BUILD_IMAGE` set to `docker.io/apache/causeway
 For temporary publishing, set the optional Actions secret `BUILD_IMAGE_OVERRIDE` to `docker.io/ACCOUNT/REPOSITORY` without a tag or digest.
 Both platform jobs and the combined image use the override when it is nonempty.
 Use credentials with push access to the selected Docker Hub repository.
-To resume official publishing, remove the override and switch the credentials back to the Apache account before the next dispatch.
+To resume official publishing, remove the override and switch the credentials back to the Apache account before the next publication.
 The image repository must allow anonymous pulls even when its name is stored as a secret.
 
-Configure the `build-image-publication` environment with required reviewers, a main-only branch rule and scoped `REGISTRY_USERNAME` and `REGISTRY_TOKEN` secrets.
+Configure the `build-image-publication` environment with required reviewers, deployment rules allowing the `main` branch and `v*` tags and scoped `REGISTRY_USERNAME` and `REGISTRY_TOKEN` secrets.
 Enable immutable version tags at the registry before the first publication.
 PR checks need only read access to sources.
 
-After review, dispatch **Publish reviewed build image** on main with a new numeric `major.minor.patch` version.
+After review and successful verification, push a new `vX.Y.Z` tag on a commit from `main`.
+For example, the following commands publish Docker version `1.0.0` from the fetched main revision.
+
+```bash
+git fetch origin main
+git tag -a v1.0.0 origin/main -m "Build image 1.0.0"
+git push origin refs/tags/v1.0.0
+```
+
+The workflow strips the leading `v` and checks that the commit belongs to `main` before uploading either platform.
+Ordinary branch pushes, tag updates and deletions do not publish images.
+As a manual alternative, dispatch **Publish reviewed build image** on `main` with an unused numeric `major.minor.patch` version without the `v` prefix.
+
 Increment the major version for incompatible runtime changes, minor for additional capabilities and patch for compatible updates.
 The workflow smoke-tests native images before pushing revision-specific tags, creates the combined version and checks anonymous access.
 Record the source SHA, version, platform tool versions and index digest from the run.
