@@ -43,6 +43,8 @@ ENV PATH=/usr/share/maven/bin:$PATH \
 RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -sf /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && install -d -o builder -g builder "$HOME/.cache"
+COPY commands/*.py /opt/causeway/
+COPY --chmod=755 commands/causeway-build /usr/local/bin/causeway-build
 USER builder
 WORKDIR /home/builder
 CMD ["bash"]

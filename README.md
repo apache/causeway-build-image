@@ -1,7 +1,8 @@
 # Apache Causeway build image
 
 Causeway maintainers own this Linux toolchain independently of the framework release.
-The framework repository owns the build commands and chooses when to update its digest.
+The image supplies versioned build commands.
+The framework repository owns the reactor, viewer test expectations, launcher and digest.
 The image contains no Causeway sources, repository cache or release credentials.
 
 ## IntelliJ IDEA
@@ -52,15 +53,38 @@ export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 Run these acceptance tests when changing the base distribution or browser libraries.
 The scripts exercise the installed browser without a separate Playwright CLI on the host.
 
+## Command interface v1
+
+Run `causeway-build --help` in the image for usage.
+The offline probe `causeway-build --interface` prints `1`.
+Shell invocations such as `docker run --rm causeway-build-image:local bash` remain available.
+
+The launcher supplies separate arguments to `causeway-build v1 {stage|install|verify} {core|viewer}`.
+The viewer scope builds core with the additional viewer profile.
+Only use reviewed images for staging because they can read the checkout.
+
+* `stage` runs offline with the checkout mounted read-only at `/source`.
+  Send the output of `git ls-files --stage -z` followed by one extra NUL for core and then, if selected, for the viewer.
+  Save the tar output only on success.
+* `install` consumes the completed staging archive on standard input and uses a writable cache at `/repository` with the caller's non-root UID and GID.
+  It runs Maven install with Java tests skipped.
+* `verify` consumes committed Git tar archives, with viewer entries prefixed by `viewers/webcomponents/`, and runs clean verification with a fresh repository.
+  Combined verification reads `scripts/ci/viewer-tests.list` from core.
+  Supply one unique `node execution-id` or `java module-name` per line and include both kinds.
+  Names start with an ASCII letter or digit and may also contain underscores and hyphens.
+
 ## Local integration
 
-For a local integration trial in the core checkout, use the immutable local image ID.
+Use a matching core checkout with Bash, Git, Linux containers, network access and the immutable local image ID.
+Use the trial launcher below before adoption and `./build.sh` after adoption.
 
 ```bash
 export CAUSEWAY_LOCAL_IMAGE=$(docker image inspect causeway-build-image:local --format '{{.Id}}')
-./build.sh verify
 git submodule update --init -- viewers/webcomponents
-./build.sh verify --viewer
+./build-image.sh verify
+./build-image.sh verify --viewer
+./build-image.sh install
+./build-image.sh install --viewer
 unset CAUSEWAY_LOCAL_IMAGE
 ```
 
@@ -119,8 +143,9 @@ As a manual alternative, dispatch **Publish reviewed build image** on `main` wit
 Increment the major version for incompatible runtime changes, minor for additional capabilities and patch for compatible updates.
 The workflow smoke-tests native images before pushing revision-specific tags, creates the combined version and checks anonymous access.
 Record the source SHA, version, platform tool versions and index digest from the run.
-Use the full repository plus `@sha256:…` in a separate core pin change and repeat both clean builds.
-Keep older digests available for rollback.
+Use the full repository plus `@sha256:…` in a separate core pin change and repeat verification and installation in both scopes from clean inputs.
+Confirm anonymous pulls for both architectures and the required interface before adoption.
+Keep older images available so core can revert the launcher, helpers and digest together.
 
 ## Licensing
 
