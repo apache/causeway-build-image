@@ -2,7 +2,8 @@
 
 Causeway maintainers own this Linux toolchain independently of the framework release.
 The image supplies versioned build commands.
-The framework repository owns the reactor, viewer test expectations, launcher and digest.
+The framework repository owns the reactor and viewer test expectations.
+The [release workspace](https://github.com/apache/causeway-workspace) owns the verification launcher and image digest.
 The image contains no Causeway sources, repository cache or release credentials.
 
 ## IntelliJ IDEA
@@ -59,7 +60,7 @@ Run `causeway-build --help` in the image for usage.
 The offline probe `causeway-build --interface` prints `1`.
 Shell invocations such as `docker run --rm causeway-build-image:local bash` remain available.
 
-The launcher supplies separate arguments to `causeway-build v1 {stage|install|verify} {core|viewer}`.
+Supply separate arguments to `causeway-build v1 {stage|install|verify} {core|viewer}`.
 The viewer scope builds core with the additional viewer profile.
 Only use reviewed images for staging because they can read the checkout.
 
@@ -75,18 +76,18 @@ Only use reviewed images for staging because they can read the checkout.
 
 ## Local integration
 
-Use a matching core checkout with Bash, Git, Linux containers, network access and the immutable local image ID.
-Use the trial launcher below before adoption and `./build.sh` after adoption.
+Run the [local checks](#local-checks) above for an unpublished image.
+To test a published digest against committed sources, initialise a clean release workspace with the reviewed digest committed in its root `build-image.lock`.
+Run these commands from the workspace root.
 
 ```bash
-export CAUSEWAY_LOCAL_IMAGE=$(docker image inspect causeway-build-image:local --format '{{.Id}}')
-git submodule update --init -- viewers/webcomponents
-./build-image.sh verify
-./build-image.sh verify --viewer
-./build-image.sh install
-./build-image.sh install --viewer
-unset CAUSEWAY_LOCAL_IMAGE
+./build.sh init --no-publishing
+./build.sh verify
+./build.sh verify --viewer
 ```
+
+The workspace uses the image's verify command.
+For local development and snapshot installation, follow the [native Maven instructions](https://github.com/apache/causeway/blob/main/README.adoc#build-the-framework-locally).
 
 ## Personal Docker Hub trials
 
@@ -143,9 +144,9 @@ As a manual alternative, dispatch **Publish reviewed build image** on `main` wit
 Increment the major version for incompatible runtime changes, minor for additional capabilities and patch for compatible updates.
 The workflow smoke-tests native images before pushing revision-specific tags, creates the combined version and checks anonymous access.
 Record the source SHA, version, platform tool versions and index digest from the run.
-Use the full repository plus `@sha256:…` in a separate core pin change and repeat verification and installation in both scopes from clean inputs.
+Use the full repository plus `@sha256:…` in a separate workspace pin change and repeat verification in both scopes from clean inputs.
 Confirm anonymous pulls for both architectures and the required interface before adoption.
-Keep older images available so core can revert the launcher, helpers and digest together.
+Keep older images available so earlier workspace commits remain reproducible.
 
 ## Licensing
 
