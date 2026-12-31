@@ -49,3 +49,89 @@ for library in (
 ):
     CDLL(library)
 PYTHON
+
+# Exercise the installed commands offline in both verification and publication.
+test "$(causeway-build --interface)" = 1
+causeway-build --help
+for args in 'v2 verify core' 'v1 deploy core' 'v1 verify unknown'; do
+    if causeway-build $args; then exit 1; fi
+done
+export PATH="$(mktemp -d):$PATH"
+cat > "${PATH%%:*}/mvn" <<'MVN'
+#!/bin/bash
+case "$*" in
+    *help:evaluate*) echo 5.24.0 ;;
+    *"${FAIL_GOAL:-never}"*) exit 42 ;;
+    *-Pviewer-webcomponents*validate*) echo '[INFO] --- < org.apache.causeway:causeway-viewer-webcomponents > ---' ;;
+    *-Pviewer-webcomponents*"clean verify"*) cat results.log ;;
+esac
+MVN
+chmod +x "${PATH%%:*}/mvn"
+cd "$(mktemp -d)"
+python3 - <<'PYTHON'
+import os
+from io import BytesIO
+from pathlib import Path
+import subprocess
+import tarfile
+
+
+def invoke(command, data, status=0, **kwargs):
+    result = subprocess.run(command, input=data, capture_output=True, **kwargs)
+    assert result.returncode == status, (command, result.returncode, result.stderr, result.stdout[:500])
+    return result.stdout if not status else result.stderr
+
+
+def entry(path, stage=0):
+    return f"100644 {'a'*40} {stage}\t{path}\0".encode()
+
+
+stage = ["python3", "-I", "/opt/causeway/stage.py", "core"]
+Path("tracked file").write_text("edited")
+Path("untracked").write_text("sentinel")
+Path("escape").symlink_to("/tmp")
+records = entry("tracked file") + entry("deleted") + entry(".build/marker") + b"\0"
+data = invoke(stage, records)
+with tarfile.open(fileobj=BytesIO(data)) as archive:
+    assert archive.getnames() == ["tracked file", ".build/install-ready"]
+    assert archive.extractfile("tracked file").read() == b"edited"
+for bad in [records[:-1], entry("a", 2)+b"\0", entry("../file")+b"\0",
+            entry("escape/file")+b"\0", entry("escape")+b"\0"]:
+    invoke(stage, bad, 1)
+
+
+def build(scope="viewer", status=0, action="verify", **kwargs):
+    buffer = BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        archive.add(".")
+    return invoke(["causeway-build", "v1", action, scope], buffer.getvalue(), status, **kwargs)
+
+
+build("core")
+assert b"Incomplete install" in build("core", 1, "install")
+for goal, phase in [("install", "bootstrap"), ("validate", "validation"), ("clean verify", "verification")]:
+    assert ("failed during " + phase).encode() in build("core", 42, env=dict(os.environ, FAIL_GOAL=goal))
+
+suites = Path("scripts/ci/viewer-tests.list")
+suites.parent.mkdir(parents=True)
+assert b"Missing viewer" in build(status=1)
+for invalid in ["", "node a", "node a\njava ../x", "node a\njava x\njava x"]:
+    suites.write_text(invalid)
+    assert b"failed during inputs" in build(status=1)
+suites.write_text("node first\nnode second\njava example\n")
+log = Path("results.log")
+passed = "[INFO]      [exec] ℹ pass 2\n"
+first = "[INFO] --- antrun:3:run (first) @ foundation ---\n" + passed
+second = "[INFO] --- antrun:3:run (second) @ example ---\n"
+log.write_text(first + second + passed)
+assert b"example" in build(status=1)
+report = Path("viewers/webcomponents/example/target/surefire-reports/TEST-example.xml")
+report.parent.mkdir(parents=True)
+report.write_text('<testsuite tests="3" skipped="3"/>')
+assert b"example" in build(status=1)
+report.write_text('<testsuite tests="3" skipped="1"/>')
+assert b"Viewer tests confirmed" in build()
+for summary in [first + passed, second + passed, first + second + "[exec] ℹ pass 0\n[INFO] --- unrelated ---\n" + passed]:
+    log.write_text(summary)
+    assert b"failed during viewer-tests" in build(status=1)
+PYTHON
