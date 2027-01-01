@@ -52,6 +52,25 @@ Only the Antora wrapper sets the documentation module path to avoid changing vie
 The offline tests parse sample licence XML, convert HTML, select a Jira key, extract a ZIP entry and render a local Antora page with Kroki loaded.
 Actual project reports and site previews are workspace integration checks.
 
+## Image diagnostics
+
+Run the installed command without source input, network access or credentials.
+For a released image, replace `causeway-build-image:local` with the full reviewed `repository@sha256:…` from the publication workflow.
+Pull that reference first for the selected platform and run the same check on both architectures before adopting the digest.
+
+```bash
+docker run --rm --pull=never --network none causeway-build-image:local causeway-build v1 doctor
+```
+
+The command writes one JSON object with `schema` 1, `platform`, `ok` and a `tools` map.
+Each tool reports `ok`, a numeric version string when available and an error code or null.
+The codes are `missing`, `unsupported`, `timeout` and `unreadable`.
+Any unsupported platform, failed tool or invalid invocation gives a nonzero exit.
+Treat a missing report as failure even on older images that advertise interface 1.
+The quick check reads the installed serve and Kroki metadata offline.
+Use the smoke suite for functional coverage.
+A pass establishes tool availability only and grants no signing or publication access.
+
 ## Browser acceptance tests
 
 The image contains no Playwright distribution or browser binaries.
