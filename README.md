@@ -33,6 +33,44 @@ Dependabot checks the Dockerfile and Actions weekly.
 Dependabot branches run verification on pull requests only, while other branches and tags retain push verification.
 The offline smoke test checks the toolchain and loads Chromium's shared libraries as a non-root user.
 
+## Release tools
+
+The same Linux image supplies these tools on amd64 and arm64.
+The default user can run them outside the installation directory without host packages.
+
+| Use | Tools and sources |
+|---|---|
+| Licence reports and configuration pages | Groovy 3.0.25 with XML support from Maven Central, checked against the Dockerfile SHA-512 |
+| HTML conversion | Ubuntu Noble Pandoc 3.1.3 supports the guide’s `--wrap=none -f html -t asciidoc` invocation and avoids a separate legacy 2.x installation |
+| Jira and archive checks | Ubuntu curl 8.x, jq 1.7, dos2unix 7.x and unzip 6.x |
+| Site generation and preview | Antora CLI and generator 3.1.15, asciidoctor-kroki 0.17.0 and serve 13.0.4 from the [npm lockfile](src/main/docker/docs/package-lock.json) |
+| Distribution clients | Ubuntu Subversion 1.14 and GPG 2.4, without credentials |
+
+Ubuntu package versions follow the signed Noble repositories at build time.
+The npm stage checks integrity using `npm ci` with lifecycle scripts disabled.
+Only the Antora wrapper sets the documentation module path to avoid changing viewer dependency resolution.
+The offline tests parse sample licence XML, convert HTML, select a Jira key, extract a ZIP entry and render a local Antora page with Kroki loaded.
+Actual project reports and site previews are workspace integration checks.
+
+## Image diagnostics
+
+Run the installed command without source input, network access or credentials.
+For a released image, replace `causeway-build-image:local` with the full reviewed `repository@sha256:…` from the publication workflow.
+Pull that reference first for the selected platform and run the same check on both architectures before adopting the digest.
+
+```bash
+docker run --rm --pull=never --network none causeway-build-image:local causeway-build v1 doctor
+```
+
+The command writes one JSON object with `schema` 1, `platform`, `ok` and a `tools` map.
+Each tool reports `ok`, a numeric version string when available and an error code or null.
+The codes are `missing`, `unsupported`, `timeout` and `unreadable`.
+Any unsupported platform, failed tool or invalid invocation gives a nonzero exit.
+Treat a missing report as failure even on older images that advertise interface 1.
+The quick check reads the installed serve and Kroki metadata offline.
+Use the smoke suite for functional coverage.
+A pass establishes tool availability only and grants no signing or publication access.
+
 ## Browser acceptance tests
 
 The image contains no Playwright distribution or browser binaries.
@@ -153,4 +191,7 @@ Keep older images available so earlier workspace commits remain reproducible.
 The Dockerfile, scripts and workflows are provided under the [Apache License 2.0](LICENSE).
 See [NOTICE](NOTICE) for attribution.
 The Maven, Eclipse Temurin and Node.js images and their bundled tools retain their respective licences.
+Keep Groovy’s Apache licence and NOTICE, Ubuntu package copyright files and the npm packages’ licence files with their distributions.
+The toolchain includes third-party copyleft software such as Pandoc and GPG and dependencies under MPL and LGPL terms.
+Review attribution and corresponding source distribution obligations for both platforms before publishing.
 Inspect the pinned distributions and preserve required notices before publishing an image.

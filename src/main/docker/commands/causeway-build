@@ -20,9 +20,12 @@
 # Run inside the disposable build image, with the staged sources as cwd.
 set -euo pipefail
 usage() {
-    echo "Usage: causeway-build --interface | --help | v1 {stage|verify|install} {core|viewer}"
+    echo "Usage: causeway-build --interface | --help | v1 doctor | v1 {stage|verify|install} {core|viewer}"
     echo "stage reads Git index records and writes tar. verify and install read source tar."
 }
+if [[ $# == 2 && $1 == v1 && $2 == doctor ]]; then
+    exec python3 -I /opt/causeway/doctor.py
+fi
 case "$*" in
     --interface) echo 1; exit 0 ;;
     --help) usage; exit 0 ;;

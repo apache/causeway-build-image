@@ -22,18 +22,93 @@ set -euo pipefail
 test "$(id -u)" -ne 0
 test -w "$HOME"
 test ! -e "$HOME/.m2/repository/org/apache/causeway"
-mvn --version | tee /tmp/maven-version
-maven=$(awk '/^Apache Maven / {print $3}' /tmp/maven-version)
-if ! [[ $maven =~ ^3[.][0-9]+[.][0-9]+$ ]] || ! dpkg --compare-versions "$maven" ge 3.9.12; then
-    echo "Expected Maven 3.9.12 or later in the 3.x line, found $maven" >&2
-    exit 1
-fi
-grep -E '^Java version: 21[.]' /tmp/maven-version
-javac -version | grep -E '^javac 21[.]'
-node -v | grep -E '^v26[.]'
-npm -v | grep -E '^11[.]'
-git --version
-python3 --version | grep -E '^Python 3[.]'
+# Use the same version policy as the workspace's installed diagnostic.
+python3 - <<'PYTHON'
+import json
+import os
+import platform
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, "/opt/causeway")
+import doctor
+
+command = ["causeway-build", "v1", "doctor"]
+report = json.loads(subprocess.check_output(command, stdin=subprocess.DEVNULL))
+print(json.dumps(report))
+expected = set("java javac maven node npm git python groovy pandoc jq antora-cli antora-site-generator asciidoctor-kroki serve dos2unix curl unzip svn gpg".split())
+assert report["schema"] == 1 and report["ok"] is True
+assert report["platform"] == {"aarch64": "linux/arm64", "x86_64": "linux/amd64"}[platform.machine()]
+assert set(report["tools"]) == expected
+for tool in report["tools"].values():
+    assert tool["ok"] is True and tool["version"] and tool["error"] is None
+
+def banner(name, text):
+    return doctor.check(name, text, *doctor.PROBES[name][1:])
+
+assert banner("maven", "Apache Maven 3.9.12\nJava version: 21.0.1")["ok"]
+for version, java in [("3.9.11", 21), ("4.0.0", 21), ("3.10.2", 17)]:
+    assert banner("maven", f"Apache Maven {version}\nJava version: {java}.0.1")["error"] == "unsupported"
+assert banner("java", 'openjdk version "21.0.1"')["ok"]
+assert banner("node", "v26.0.0-private")["error"] == "unreadable"
+assert doctor.probe("git", ["/missing/git"], "", ())["error"] == "missing"
+with patch.object(subprocess, "check_output", side_effect=subprocess.TimeoutExpired("test", 30)):
+    assert doctor.probe("node", *doctor.PROBES["node"])["error"] == "timeout"
+
+with tempfile.TemporaryDirectory() as tmp:
+    fake = Path(tmp, "jq")
+    fake.write_text("#!/bin/sh\necho secret-fixture >&2\nexit 1\n")
+    fake.chmod(0o755)
+    failed = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True,
+                            env=dict(os.environ, PATH=tmp + ":" + os.environ["PATH"]))
+    assert failed.returncode == 1 and b"secret-fixture" not in failed.stdout + failed.stderr
+    report = json.loads(failed.stdout)
+    assert report["ok"] is False and report["tools"]["jq"]["error"] == "unreadable"
+    assert report["tools"]["svn"]["ok"]
+PYTHON
+
+# Exercise release tooling from a fresh project without downloads or credentials.
+(
+    cd "$(mktemp -d)"
+    printf '%s\n' '<licenseSummary><dependencies><dependency><artifactId>example</artifactId></dependency></dependencies></licenseSummary>' > licenses.xml
+    groovy -e 'assert new XmlSlurper().parse(new File("licenses.xml")).dependencies.dependency.artifactId.text() == "example"'
+    echo '<strong>Causeway</strong>' | pandoc --wrap=none -f html -t asciidoc | grep -Fx '*Causeway*'
+    echo '{"issues":[{"key":"CAUSEWAY-4087"}]}' | jq -e '.issues[0].key == "CAUSEWAY-4087"'
+    printf 'preview\r\n' | dos2unix | grep -Fx preview
+
+    mkdir -p source/modules/ROOT/pages
+    printf 'name: example\nversion: "1"\n' > source/antora.yml
+    printf '= Example\n\nCauseway preview fixture\n' > source/modules/ROOT/pages/index.adoc
+    git init -q -b main source
+    git -C source add .
+    git -C source -c user.email=test@example.org -c user.name=Fixture commit -qm fixture
+    python3 - <<'PYTHON'
+from zipfile import ZipFile
+
+with ZipFile("ui.zip", "w") as ui:
+    ui.writestr("layouts/default.hbs", "<html><body>{{{page.contents}}}</body></html>")
+PYTHON
+    unzip -p ui.zip layouts/default.hbs | grep -F page.contents
+    cat > playbook.yml <<'YAML'
+site:
+  title: Example
+content:
+  sources:
+    - url: ./source
+      branches: main
+ui:
+  bundle:
+    url: ./ui.zip
+asciidoc:
+  extensions:
+    - asciidoctor-kroki
+YAML
+    antora --log-failure-level error playbook.yml
+    grep -F 'Causeway preview fixture' build/site/example/1/index.html
+)
 
 # Check the runtime libraries offline without installing a browser or driver.
 test -w "$HOME/.cache"
@@ -53,7 +128,7 @@ PYTHON
 # Exercise the installed commands offline in both verification and publication.
 test "$(causeway-build --interface)" = 1
 causeway-build --help
-for args in 'v2 verify core' 'v1 deploy core' 'v1 verify unknown'; do
+for args in 'v1 doctor core' 'v2 doctor' 'v2 verify core' 'v1 deploy core' 'v1 verify unknown'; do
     if causeway-build $args; then exit 1; fi
 done
 export PATH="$(mktemp -d):$PATH"
