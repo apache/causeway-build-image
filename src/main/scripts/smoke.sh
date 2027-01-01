@@ -35,6 +35,46 @@ npm -v | grep -E '^11[.]'
 git --version
 python3 --version | grep -E '^Python 3[.]'
 
+# Exercise release tooling from a fresh project without downloads or credentials.
+(
+    cd "$(mktemp -d)"
+    printf '%s\n' '<licenseSummary><dependencies><dependency><artifactId>example</artifactId></dependency></dependencies></licenseSummary>' > licenses.xml
+    groovy -e 'assert new XmlSlurper().parse(new File("licenses.xml")).dependencies.dependency.artifactId.text() == "example"'
+    echo '<strong>Causeway</strong>' | pandoc --wrap=none -f html -t asciidoc | grep -Fx '*Causeway*'
+    echo '{"issues":[{"key":"CAUSEWAY-4087"}]}' | jq -e '.issues[0].key == "CAUSEWAY-4087"'
+    printf 'preview\r\n' | dos2unix | grep -Fx preview
+
+    mkdir -p source/modules/ROOT/pages
+    printf 'name: example\nversion: "1"\n' > source/antora.yml
+    printf '= Example\n\nCauseway preview fixture\n' > source/modules/ROOT/pages/index.adoc
+    git init -q -b main source
+    git -C source add .
+    git -C source -c user.email=test@example.org -c user.name=Fixture commit -qm fixture
+    python3 - <<'PYTHON'
+from zipfile import ZipFile
+
+with ZipFile("ui.zip", "w") as ui:
+    ui.writestr("layouts/default.hbs", "<html><body>{{{page.contents}}}</body></html>")
+PYTHON
+    unzip -p ui.zip layouts/default.hbs | grep -F page.contents
+    cat > playbook.yml <<'YAML'
+site:
+  title: Example
+content:
+  sources:
+    - url: ./source
+      branches: main
+ui:
+  bundle:
+    url: ./ui.zip
+asciidoc:
+  extensions:
+    - asciidoctor-kroki
+YAML
+    antora --log-failure-level error playbook.yml
+    grep -F 'Causeway preview fixture' build/site/example/1/index.html
+)
+
 # Check the runtime libraries offline without installing a browser or driver.
 test -w "$HOME/.cache"
 test ! -e "$HOME/.cache/ms-playwright"
